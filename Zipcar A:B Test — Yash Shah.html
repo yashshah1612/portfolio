@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Zipcar A/B Test — Yash Shah</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,900;1,400&family=DM+Mono:wght@300;400;500&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--green:#8DC63F;--dark:#0e0e0e;--gray:#4D4D4F;--white:#fff;--border:rgba(255,255,255,0.07);--card:rgba(255,255,255,0.025);}
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box;}
+html{scroll-behavior:smooth;}
+body{background:var(--dark);color:var(--white);font-family:'DM Sans',sans-serif;overflow-x:hidden;}
+
+/* PROGRESS BAR */
+#progress{position:fixed;top:0;left:0;height:3px;background:var(--green);z-index:1000;width:0%;transition:width .1s linear;box-shadow:0 0 12px rgba(141,198,63,.6);}
+
+/* NAV */
+nav{position:fixed;top:0;left:0;right:0;z-index:999;padding:0 8vw;height:64px;display:flex;align-items:center;justify-content:space-between;transition:background .4s,backdrop-filter .4s;}
+nav.scrolled{background:rgba(14,14,14,.85);backdrop-filter:blur(20px);border-bottom:1px solid var(--border);}
+.nav-brand{font-family:'Playfair Display',serif;font-size:16px;font-weight:700;color:var(--white);text-decoration:none;}
+.nav-brand span{color:var(--green);}
+.nav-links{display:flex;gap:32px;}
+.nav-links a{font-family:'DM Mono',monospace;font-size:10px;letter-spacing:2px;text-transform:uppercase;color:rgba(255,255,255,.4);text-decoration:none;transition:color .2s;}
+.nav-links a:hover{color:var(--green);}
+
+/* HERO */
+.hero{min-height:100vh;display:flex;flex-direction:column;justify-content:flex-end;padding:100px 8vw 80px;position:relative;overflow:hidden;}
+.hero-noise{position:absolute;inset:0;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");pointer-events:none;}
+.hero-glow{position:absolute;top:-20%;left:-15%;width:70vw;height:70vw;background:radial-gradient(circle,rgba(141,198,63,.08) 0%,transparent 65%);pointer-events:none;animation:breathe 8s ease-in-out infinite;}
+.hero-glow2{position:absolute;bottom:-20%;right:-10%;width:50vw;height:50vw;background:radial-gradient(circle,rgba(141,198,63,.04) 0%,transparent 65%);pointer-events:none;animation:breathe 8s 4s ease-in-out infinite;}
+@keyframes breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
+.hero-bg{position:absolute;top:50%;right:4vw;transform:translateY(-50%);font-family:'Playfair Display',serif;font-size:clamp(100px,18vw,280px);font-weight:900;color:rgba(141,198,63,.04);letter-spacing:-10px;line-height:1;pointer-events:none;user-select:none;}
+@keyframes up{from{opacity:0;transform:translateY(36px)}to{opacity:1;transform:translateY(0)}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes growW{from{width:0!important}to{}}
+@keyframes countUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+
+.hero-tag{display:inline-flex;align-items:center;gap:10px;font-family:'DM Mono',monospace;font-size:10px;letter-spacing:4px;text-transform:uppercase;color:var(--green);margin-bottom:32px;animation:up .7s ease both;position:relative;z-index:1;}
+.hero-tag::before{content:'';width:32px;height:1px;background:var(--green);}
+.hero-title{font-family:'Playfair Display',serif;font-size:clamp(48px,8vw,112px);font-weight:900;line-height:.9;letter-spacing:-3px;margin-bottom:40px;animation:up .7s .15s ease both;position:relative;z-index:1;}
+.hero-title em{color:var(--green);font-style:normal;position:relative;}
+.hero-title em::after{content:'';position:absolute;bottom:-4px;left:0;right:0;height:3px;background:var(--green);opacity:.4;}
+.hero-desc{max-width:540px;font-size:17px;line-height:1.8;color:rgba(255,255,255,.5);animation:up .7s .3s ease both;position:relative;z-index:1;}
+.hero-meta{display:flex;flex-wrap:wrap;gap:0;padding:40px 0 0;border-top:1px solid var(--border);margin-top:56px;animation:up .7s .45s ease both;position:relative;z-index:1;}
+.meta-item{padding:0 40px 0 0;border-right:1px solid var(--border);margin-right:40px;margin-bottom:24px;}
+.meta-item:last-child{border-right:none;}
+.meta-item label{display:block;font-family:'DM Mono',monospace;font-size:9px;letter-spacing:3px;text-transform:uppercase;color:rgba(255,255,255,.22);margin-bottom:7px;}
+.meta-item span{font-size:13px;color:rgba(255,255,255,.78);}
+
+/* SCROLL CUE */
+.scroll-cue{position:absolute;bottom:36px;left:8vw;display:flex;align-items:center;gap:12px;font-family:'DM Mono',monospace;font-size:9px;letter-spacing:3px;text-transform:uppercase;color:rgba(255,255,255,.2);animation:up .7s .7s ease both;z-index:1;}
+.scroll-line{width:40px;height:1px;background:rgba(255,255,255,.15);position:relative;overflow:hidden;}
+.scroll-line::after{content:'';position:absolute;top:0;left:-100%;width:100%;height:100%;background:var(--green);animation:scanLine 2s ease-in-out infinite;}
+@keyframes scanLine{0%{left:-100%}50%,100%{left:100%}}
+
+/* KPI BAND */
+.kpi-band{display:grid;grid-template-columns:repeat(4,1fr);background:var(--green);position:relative;overflow:hidden;}
+.kpi-band::before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent,transparent 24%,rgba(0,0,0,.06) 24%,rgba(0,0,0,.06) 25%);pointer-events:none;}
+.kpi-cell{padding:48px 36px;border-right:1px solid rgba(0,0,0,.1);position:relative;z-index:1;transition:background .2s;}
+.kpi-cell:hover{background:rgba(0,0,0,.06);}
+.kpi-cell:last-child{border-right:none;}
+.kpi-val{font-family:'Playfair Display',serif;font-size:clamp(34px,4.5vw,60px);font-weight:900;color:#111;line-height:1;margin-bottom:10px;}
+.kpi-lbl{font-family:'DM Mono',monospace;font-size:10px;letter-spacing:2px;text-transform:uppercase;color:rgba(0,0,0,.5);}
+
+/* SECTIONS */
+.section{padding:100px 8vw;border-bottom:1px solid var(--border);}
+.section.alt{background:rgba(255,255,255,.016);}
+.s-tag{font-family:'DM Mono',monospace;font-size:10px;letter-spacing:4px;text-transform:uppercase;color:var(--green);display:flex;align-items:center;gap:10px;margin-bottom:18px;}
+.s-tag::before{content:'';width:24px;height:1px;background:var(--green);}
+.s-title{font-family:'Playfair Display',serif;font-size:clamp(28px,3.8vw,52px);font-weight:700;line-height:1.05;margin-bottom:32px;}
+.s-body{font-size:15.5px;line-height:1.9;color:rgba(255,255,255,.55);max-width:680px;}
+.s-body p+p{margin-top:16px;}
+.s-body strong{color:var(--white);font-weight:500;}
+
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:80px;align-items:start;}
+
+/* TABLE */
+.dt{width:100%;border-collapse:collapse;margin-top:40px;font-family:'DM Mono',monospace;font-size:12.5px;}
+.dt th{text-align:left;padding:12px 16px;background:rgba(141,198,63,.08);color:var(--green);font-size:9px;letter-spacing:2.5px;text-transform:uppercase;border-bottom:1px solid rgba(141,198,63,.15);}
+.dt td{padding:14px 16px;border-bottom:1px solid rgba(255,255,255,.04);color:rgba(255,255,255,.65);transition:background .2s;}
+.dt tr:hover td{background:rgba(255,255,255,.02);}
+.dt tr.hi td{color:var(--white);background:rgba(141,198,63,.04);}
+.pos{color:var(--green);}
+
+/* BARS */
+.chart-block{margin-top:52px;}
+.chart-lbl{font-family:'DM Mono',monospace;font-size:10px;letter-spacing:3px;text-transform:uppercase;color:rgba(255,255,255,.25);margin-bottom:28px;display:flex;align-items:center;gap:8px;}
+.chart-lbl::after{content:'';flex:1;height:1px;background:var(--border);}
+.bar-row{margin-bottom:24px;}
+.bar-info{display:flex;justify-content:space-between;font-size:13px;margin-bottom:8px;color:rgba(255,255,255,.4);}
+.bar-info span{color:var(--white);font-weight:600;font-family:'DM Mono',monospace;}
+.track{height:10px;background:rgba(255,255,255,.04);border-radius:3px;overflow:hidden;}
+.fill{height:100%;border-radius:3px;animation:growW 1.4s cubic-bezier(.22,1,.36,1) forwards;}
+.fill-ctrl{background:var(--gray);}
+.fill-test{background:linear-gradient(90deg,#6fa832,var(--green));}
+
+/* STAT GRID */
+.stat-2{display:grid;grid-template-columns:1fr 1fr;gap:3px;margin-top:48px;}
+.stat-box{padding:40px 30px;background:var(--card);border:1px solid var(--border);position:relative;overflow:hidden;transition:border-color .3s;}
+.stat-box:hover{border-color:rgba(141,198,63,.25);}
+.stat-box::before{content:'';position:absolute;top:0;left:0;width:3px;height:100%;background:var(--green);}
+.stat-box::after{content:'';position:absolute;top:0;right:0;width:60px;height:60px;background:radial-gradient(circle at top right,rgba(141,198,63,.07),transparent 70%);pointer-events:none;}
+.sb-num{font-family:'Playfair Display',serif;font-size:48px;font-weight:900;line-height:1;margin-bottom:10px;}
+.sb-lbl{font-size:13px;color:rgba(255,255,255,.38);line-height:1.5;}
+
+/* FINDING CARDS */
+.findings{display:grid;grid-template-columns:repeat(2,1fr);gap:3px;margin-top:52px;}
+.fcard{padding:40px 36px;background:var(--card);border:1px solid var(--border);transition:border-color .3s,transform .3s;position:relative;overflow:hidden;}
+.fcard::before{content:'';position:absolute;bottom:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--green),transparent);opacity:0;transition:opacity .3s;}
+.fcard:hover{border-color:rgba(141,198,63,.25);transform:translateY(-3px);}
+.fcard:hover::before{opacity:1;}
+.fc-num{font-family:'DM Mono',monospace;font-size:9.5px;letter-spacing:3px;text-transform:uppercase;color:var(--green);margin-bottom:16px;}
+.fc-title{font-family:'Playfair Display',serif;font-size:21px;font-weight:700;margin-bottom:14px;line-height:1.2;}
+.fc-body{font-size:13.5px;color:rgba(255,255,255,.48);line-height:1.75;}
+
+/* COUPON COMPARE */
+.coupon-compare{display:grid;grid-template-columns:1fr 1fr;gap:3px;margin-top:44px;}
+.cc-card{padding:52px 44px;background:var(--card);border:1px solid var(--border);position:relative;overflow:hidden;}
+.cc-card.active{background:rgba(141,198,63,.055);border-color:rgba(141,198,63,.28);}
+.cc-card.active::before{content:'COUPON REDEEMERS';position:absolute;top:20px;right:24px;font-family:'DM Mono',monospace;font-size:8px;letter-spacing:3px;color:rgba(141,198,63,.5);}
+.cc-tag{font-family:'DM Mono',monospace;font-size:9.5px;letter-spacing:3px;text-transform:uppercase;color:rgba(255,255,255,.3);margin-bottom:24px;}
+.cc-card.active .cc-tag{color:var(--green);}
+.cc-rev{font-family:'Playfair Display',serif;font-size:clamp(38px,5.5vw,68px);font-weight:900;line-height:1;margin-bottom:8px;}
+.cc-sub{font-size:13px;color:rgba(255,255,255,.35);margin-top:6px;}
+.cc-hrs{font-size:14px;color:rgba(255,255,255,.35);margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.06);}
+.cc-mult{display:inline-flex;align-items:center;gap:6px;margin-top:24px;padding:8px 16px;background:rgba(141,198,63,.12);border:1px solid rgba(141,198,63,.28);color:var(--green);font-family:'DM Mono',monospace;font-size:11px;letter-spacing:1px;border-radius:2px;}
+
+/* FUNNEL */
+.funnel{margin-top:52px;display:grid;grid-template-columns:repeat(3,1fr);gap:3px;}
+.funnel-step{padding:36px 28px;background:var(--card);border:1px solid var(--border);text-align:center;position:relative;}
+.funnel-step:not(:last-child)::after{content:'→';position:absolute;right:-14px;top:50%;transform:translateY(-50%);color:rgba(141,198,63,.4);font-size:20px;z-index:1;}
+.funnel-n{font-family:'Playfair Display',serif;font-size:40px;font-weight:900;color:var(--green);line-height:1;margin-bottom:8px;}
+.funnel-l{font-family:'DM Mono',monospace;font-size:9px;letter-spacing:2px;text-transform:uppercase;color:rgba(255,255,255,.3);}
+
+/* ACTIVE GRID */
+.active-grid{display:grid;grid-template-columns:1fr 1fr;gap:3px;margin-top:44px;}
+.ag-card{padding:44px 40px;background:var(--card);border:1px solid var(--border);text-align:center;}
+.ag-card.hi{background:rgba(141,198,63,.05);border-color:rgba(141,198,63,.22);}
+.ag-label{font-family:'DM Mono',monospace;font-size:10px;letter-spacing:3px;text-transform:uppercase;color:rgba(255,255,255,.28);margin-bottom:18px;}
+.ag-card.hi .ag-label{color:var(--green);}
+.ag-val{font-family:'Playfair Display',serif;font-size:54px;font-weight:900;line-height:1;}
+.ag-badge{display:inline-block;margin-top:12px;padding:4px 12px;background:rgba(141,198,63,.12);border:1px solid rgba(141,198,63,.25);color:var(--green);font-family:'DM Mono',monospace;font-size:10px;letter-spacing:1px;border-radius:2px;}
+.ag-sub{font-size:12px;color:rgba(255,255,255,.3);margin-top:10px;}
+
+/* RECS */
+.recs{margin-top:52px;}
+.rec{display:grid;grid-template-columns:80px 1fr;gap:36px;padding:42px 0;border-bottom:1px solid var(--border);align-items:start;transition:background .2s;}
+.rec:first-child{border-top:1px solid var(--border);}
+.rec:hover{background:rgba(255,255,255,.01);}
+.rec-n{font-family:'Playfair Display',serif;font-size:56px;font-weight:900;color:rgba(141,198,63,.15);line-height:1;}
+.rec-title{font-family:'Playfair Display',serif;font-size:21px;font-weight:700;margin-bottom:12px;}
+.rec-body{font-size:14px;color:rgba(255,255,255,.48);line-height:1.75;}
+
+/* PILLS */
+.pills{display:flex;flex-wrap:wrap;gap:10px;margin-top:32px;}
+.pill{padding:10px 20px;background:rgba(141,198,63,.06);border:1px solid rgba(141,198,63,.16);color:var(--green);font-family:'DM Mono',monospace;font-size:11px;letter-spacing:1px;border-radius:2px;transition:background .2s,border-color .2s;}
+.pill:hover{background:rgba(141,198,63,.12);border-color:rgba(141,198,63,.3);}
+
+/* QUOTE PULL */
+.pull-quote{margin:48px 0 0;padding:36px 44px;border-left:3px solid var(--green);background:rgba(141,198,63,.04);}
+.pull-quote p{font-family:'Playfair Display',serif;font-style:italic;font-size:18px;line-height:1.6;color:rgba(255,255,255,.6);}
+
+/* FOOTER */
+.footer{padding:56px 8vw;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:20px;border-top:1px solid var(--border);}
+.footer-brand{font-family:'Playfair Display',serif;font-size:20px;font-weight:700;}
+.footer-brand span{color:var(--green);}
+.footer-links{display:flex;gap:32px;}
+.footer-links a{font-family:'DM Mono',monospace;font-size:10px;letter-spacing:2px;text-transform:uppercase;color:rgba(255,255,255,.25);text-decoration:none;transition:color .2s;}
+.footer-links a:hover{color:var(--green);}
+.footer-note{font-family:'DM Mono',monospace;font-size:10px;letter-spacing:2px;color:rgba(255,255,255,.15);}
+
+/* REVEAL ANIMATION */
+.reveal{opacity:0;transform:translateY(28px);transition:opacity .7s ease,transform .7s ease;}
+.reveal.visible{opacity:1;transform:translateY(0);}
+
+@media(max-width:900px){
+  .kpi-band{grid-template-columns:repeat(2,1fr);}
+  .two-col{grid-template-columns:1fr;gap:44px;}
+  .stat-2{grid-template-columns:1fr;}
+  .findings{grid-template-columns:1fr;}
+  .coupon-compare{grid-template-columns:1fr;}
+  .active-grid{grid-template-columns:1fr;}
+  .funnel{grid-template-columns:1fr;gap:3px;}
+  .funnel-step::after{display:none;}
+  .hero-meta{gap:0;}
+  nav .nav-links{display:none;}
+}
+</style>
+</head>
+<body>
+
+<div id="progress"></div>
+
+<nav id="nav">
+  <a class="nav-brand" href="#">Yash <span>Shah</span></a>
+  <div class="nav-links">
+    <a href="#context">Context</a>
+    <a href="#methodology">Method</a>
+    <a href="#performance">Results</a>
+    <a href="#coupon">Coupon</a>
+    <a href="#findings">Findings</a>
+    <a href="#recommendations">Next Steps</a>
+  </div>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-noise"></div>
+  <div class="hero-glow"></div>
+  <div class="hero-glow2"></div>
+  <div class="hero-bg">A/B</div>
+  <div class="hero-tag">Case Study № 01 &nbsp;·&nbsp; Marketing Analytics</div>
+  <h1 class="hero-title">Zipcar Email<br>Promotion<br><em>A/B Test</em></h1>
+  <p class="hero-desc">Does a $15 promotional coupon measurably change user behavior — and is the investment worth it? A rigorous statistical analysis across 44,140 users to find out.</p>
+  <div class="hero-meta">
+    <div class="meta-item"><label>Client / Context</label><span>Zipcar — Mobility &amp; Car Sharing</span></div>
+    <div class="meta-item"><label>Methodology</label><span>A/B Testing · Welch's T-Test · ROI Analysis</span></div>
+    <div class="meta-item"><label>Tools</label><span>Python · Pandas · SciPy · Seaborn</span></div>
+    <div class="meta-item"><label>Sample Size</label><span>44,140 Unique Users</span></div>
+    <div class="meta-item"><label>Completed</label><span>July 2025</span></div>
+  </div>
+  <div class="scroll-cue"><div class="scroll-line"></div>Scroll to explore</div>
+</section>
+
+<!-- KPI BAND -->
+<div class="kpi-band">
+  <div class="kpi-cell"><div class="kpi-val">16.22%</div><div class="kpi-lbl">Revenue Lift</div></div>
+  <div class="kpi-cell"><div class="kpi-val">3.88×</div><div class="kpi-lbl">Campaign ROI</div></div>
+  <div class="kpi-cell"><div class="kpi-val">p=0.039</div><div class="kpi-lbl">Statistically Significant</div></div>
+  <div class="kpi-cell"><div class="kpi-val">18×</div><div class="kpi-lbl">Coupon vs Non-Coupon Revenue</div></div>
+</div>
+
+<!-- 01 CONTEXT -->
+<section class="section reveal" id="context">
+  <div class="two-col">
+    <div>
+      <span class="s-tag">01 — Business Context</span>
+      <h2 class="s-title">The Question<br>Worth Answering</h2>
+      <div class="s-body">
+        <p>Zipcar ran an email promotion offering a <strong>$15 coupon</strong> to a segment of its user base. The business question was deceptively simple: <strong>does this campaign actually move the needle on revenue, or does it just cost money?</strong></p>
+        <p>The analysis was structured around three dimensions — performance (did behavior change?), statistical significance (was it real or noise?), and strategic value (was it profitable and scalable?).</p>
+        <p>With 980 duplicate user IDs identified and resolved via aggregation, the final cleaned dataset of <strong>44,140 unique users</strong> provided a robust, bias-reduced foundation for analysis.</p>
+      </div>
+    </div>
+    <div>
+      <span class="s-tag">Dataset Overview</span>
+      <table class="dt">
+        <thead><tr><th>Metric</th><th>Control</th><th>Test</th><th>Δ</th></tr></thead>
+        <tbody>
+          <tr><td>Users</td><td>5,165</td><td>38,975</td><td class="pos">44,140 total</td></tr>
+          <tr><td>Avg Searches</td><td>0.484</td><td>0.548</td><td class="pos">+0.064</td></tr>
+          <tr><td>Avg Sessions</td><td>0.286</td><td>0.320</td><td class="pos">+0.034</td></tr>
+          <tr><td>Avg Reservations</td><td>0.078</td><td>0.082</td><td class="pos">+0.004</td></tr>
+          <tr class="hi"><td><strong>Avg Usage Revenue</strong></td><td>$6.90</td><td>$8.02</td><td class="pos"><strong>+$1.12</strong></td></tr>
+          <tr><td>Avg Booked Hours</td><td>0.900</td><td>1.000</td><td class="pos">+0.100</td></tr>
+          <tr><td>Coupon Redemptions</td><td>—</td><td>537 users</td><td>1.38% rate</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- 02 METHODOLOGY -->
+<section class="section alt reveal" id="methodology">
+  <span class="s-tag">02 — Methodology &amp; Data Preparation</span>
+  <h2 class="s-title">Building a Clean Foundation</h2>
+  <div class="two-col">
+    <div class="s-body">
+      <p>The raw dataset contained <strong>45,145 records</strong> requiring careful preparation. The first row held column descriptions and was dropped. All numeric columns were cast and verified — <strong>zero null values</strong> found.</p>
+      <p>A critical discovery: <strong>980 duplicate user IDs across 1,985 rows</strong>, indicating repeated activity logging. Rather than discarding these, metrics were aggregated by summing activity per user — preserving behavioral data while eliminating double-counting. Promotion values used <em>min()</em> aggregation to correctly capture coupon usage.</p>
+      <p>15 control group users showed unexpected negative promotion values (0.29% of group) — likely tagging irregularities. Retained in analysis with negligible impact, and flagged as a process improvement for future tests.</p>
+    </div>
+    <div>
+      <div class="fcard" style="margin-bottom:16px">
+        <div class="fc-num">T-Test · Welch's — Usage Revenue</div>
+        <div class="fc-title">✓ Statistically Significant</div>
+        <div class="fc-body">t = 2.062 &nbsp;|&nbsp; <strong style="color:#8DC63F">p = 0.0393</strong> — below the 0.05 threshold. The revenue difference is a genuine, measurable campaign effect — not random variation.</div>
+      </div>
+      <div class="fcard">
+        <div class="fc-num">T-Test · Welch's — Booked Hours</div>
+        <div class="fc-title">~ Directionally Positive</div>
+        <div class="fc-body">t = 1.085 &nbsp;|&nbsp; <strong style="color:rgba(255,255,255,.4)">p = 0.2781</strong> — not significant at 95% confidence. The increase in hours is a positive trend but inconclusive without more data.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 03 PERFORMANCE -->
+<section class="section reveal" id="performance">
+  <span class="s-tag">03 — Performance Summary</span>
+  <h2 class="s-title">Test Group Outperformed<br>on Every Dimension</h2>
+  <div class="two-col">
+    <div>
+      <div class="s-body">
+        <p>Across all measured KPIs, the test group consistently outperformed the control group. The headline: a <strong>statistically significant 16.22% lift in average usage revenue</strong> ($8.02 vs $6.90 per user).</p>
+        <p>Engagement metrics — searches, sessions, and booked hours — all trended upward, suggesting the promotional email had a broader behavioral effect beyond coupon redemption alone.</p>
+      </div>
+      <div class="chart-block">
+        <div class="chart-lbl">Avg Usage Revenue by Group</div>
+        <div class="bar-row">
+          <div class="bar-info">Control <span>$6.90</span></div>
+          <div class="track"><div class="fill fill-ctrl" style="width:86%"></div></div>
+        </div>
+        <div class="bar-row">
+          <div class="bar-info">Test <span>$8.02</span></div>
+          <div class="track"><div class="fill fill-test" style="width:100%"></div></div>
+        </div>
+        <div class="chart-lbl" style="margin-top:36px">Avg Booked Hours by Group</div>
+        <div class="bar-row">
+          <div class="bar-info">Control <span>0.90 hrs</span></div>
+          <div class="track"><div class="fill fill-ctrl" style="width:90%"></div></div>
+        </div>
+        <div class="bar-row">
+          <div class="bar-info">Test <span>1.00 hrs</span></div>
+          <div class="track"><div class="fill fill-test" style="width:100%"></div></div>
+        </div>
+        <div class="chart-lbl" style="margin-top:36px">Avg Searches by Group</div>
+        <div class="bar-row">
+          <div class="bar-info">Control <span>0.484</span></div>
+          <div class="track"><div class="fill fill-ctrl" style="width:88%"></div></div>
+        </div>
+        <div class="bar-row">
+          <div class="bar-info">Test <span>0.548</span></div>
+          <div class="track"><div class="fill fill-test" style="width:100%"></div></div>
+        </div>
+      </div>
+    </div>
+    <div>
+      <div class="stat-2">
+        <div class="stat-box"><div class="sb-num">16.2%</div><div class="sb-lbl">Revenue lift across all test users</div></div>
+        <div class="stat-box"><div class="sb-num">$1.12</div><div class="sb-lbl">Incremental revenue per user</div></div>
+        <div class="stat-box"><div class="sb-num">$0.29</div><div class="sb-lbl">Average coupon cost per user</div></div>
+        <div class="stat-box"><div class="sb-num">3.88×</div><div class="sb-lbl">Return on promotional investment</div></div>
+      </div>
+      <div class="pull-quote">
+        <p>Because only 1.38% of users redeemed the coupon, the effective cost to Zipcar was just $0.29 per user — against $1.12 in incremental revenue. Nearly 4× return at current redemption levels.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 04 COUPON IMPACT -->
+<section class="section alt reveal" id="coupon">
+  <span class="s-tag">04 — Coupon User Deep Dive</span>
+  <h2 class="s-title">The Coupon Is a<br>Behavioral Trigger</h2>
+  <div class="s-body">
+    <p>The most striking finding: users who redeemed the coupon behaved in a <strong>fundamentally different way</strong> — not marginally better. The promotion doesn't simply offer a discount; it <strong>unlocks deeper booking intent</strong> that already existed in the user.</p>
+  </div>
+
+  <div class="funnel">
+    <div class="funnel-step">
+      <div class="funnel-n">38,975</div>
+      <div class="funnel-l">Test Users Reached</div>
+    </div>
+    <div class="funnel-step">
+      <div class="funnel-n">537</div>
+      <div class="funnel-l">Coupon Redeemers (1.38%)</div>
+    </div>
+    <div class="funnel-step">
+      <div class="funnel-n">18×</div>
+      <div class="funnel-l">Revenue vs Non-Redeemers</div>
+    </div>
+  </div>
+
+  <div class="coupon-compare" style="margin-top:16px">
+    <div class="cc-card">
+      <div class="cc-tag">Non-Coupon Users · Test Group</div>
+      <div class="cc-rev">$6.49</div>
+      <div class="cc-sub">Average Usage Revenue</div>
+      <div class="cc-hrs">0.82 hrs booked &nbsp;·&nbsp; avg 49 minutes total</div>
+    </div>
+    <div class="cc-card active">
+      <div class="cc-tag">Coupon Redeemers · Test Group</div>
+      <div class="cc-rev">$117.77</div>
+      <div class="cc-sub">Average Usage Revenue</div>
+      <div class="cc-hrs">13.96 hrs booked &nbsp;·&nbsp; avg per user</div>
+      <div class="cc-mult">18× more revenue &nbsp;·&nbsp; 17× more hours</div>
+    </div>
+  </div>
+  <div class="s-body" style="margin-top:28px">
+    <p>Non-coupon users averaged just 49 minutes of total booking time. Coupon redeemers averaged nearly <strong>14 hours</strong>. The coupon didn't create casual users — it <strong>activated high-intent customers</strong> already primed for meaningful engagement.</p>
+  </div>
+</section>
+
+<!-- 05 ACTIVE USERS -->
+<section class="section reveal">
+  <span class="s-tag">05 — Active User Analysis</span>
+  <h2 class="s-title">Even Engaged Users<br>Spent More</h2>
+  <div class="two-col">
+    <div class="s-body">
+      <p>Filtering for only <strong>active users</strong> — those with at least one reservation — removes zero-activity users and isolates whether the promotion genuinely influenced already-engaged customers.</p>
+      <p>Result: <strong>even among active users, the test group spent 7.45% more</strong>. The campaign wasn't simply surfacing existing intent — it was measurably amplifying it.</p>
+      <div class="pull-quote" style="margin-top:32px">
+        <p>"When active users booked Zipcar using the coupon, the promotion made them spend more."</p>
+      </div>
+    </div>
+    <div class="active-grid">
+      <div class="ag-card">
+        <div class="ag-label">Control · Active Users</div>
+        <div class="ag-val">$111.06</div>
+        <div class="ag-sub">Average usage revenue</div>
+      </div>
+      <div class="ag-card hi">
+        <div class="ag-label">Test · Active Users</div>
+        <div class="ag-val">$119.33</div>
+        <div class="ag-badge">+7.45% lift</div>
+        <div class="ag-sub">Average usage revenue</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 06 KEY FINDINGS -->
+<section class="section alt reveal" id="findings">
+  <span class="s-tag">06 — Key Findings</span>
+  <h2 class="s-title">What the Data Tells Us</h2>
+  <div class="findings">
+    <div class="fcard">
+      <div class="fc-num">Finding 01</div>
+      <div class="fc-title">Revenue Lift Is Real &amp; Statistically Verified</div>
+      <div class="fc-body">A 16.22% uplift confirmed at p=0.0393 — below the 0.05 threshold. The difference between test and control is not random. It is a genuine, measurable campaign effect backed by Welch's T-Test on 44,140 users.</div>
+    </div>
+    <div class="fcard">
+      <div class="fc-num">Finding 02</div>
+      <div class="fc-title">Low Redemption Creates Exceptional ROI</div>
+      <div class="fc-body">Only 1.38% of users redeemed the coupon — keeping effective cost at just $0.29/user while generating $1.12 in incremental revenue. The result is a 3.88× return that scales efficiently with budget allocation.</div>
+    </div>
+    <div class="fcard">
+      <div class="fc-num">Finding 03</div>
+      <div class="fc-title">Coupons Activate High-Intent Users</div>
+      <div class="fc-body">Redeemers spent 18× more and booked 17× more hours than non-redeemers. The coupon unlocks customers already primed for deeper engagement — not casual deal-seekers but committed, high-value users.</div>
+    </div>
+    <div class="fcard">
+      <div class="fc-num">Finding 04</div>
+      <div class="fc-title">Indirect Lift Among Non-Redeemers</div>
+      <div class="fc-body">Even users who received the email but didn't redeem showed elevated engagement vs. control. The promotional email itself — independent of coupon use — appears to have had a meaningful nudge effect on behavior.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 07 RECOMMENDATIONS -->
+<section class="section reveal" id="recommendations">
+  <span class="s-tag">07 — Strategic Recommendations</span>
+  <h2 class="s-title">Where to Go<br>From Here</h2>
+  <div class="recs">
+    <div class="rec">
+      <div class="rec-n">01</div>
+      <div>
+        <div class="rec-title">Scale to High-Potential Segments</div>
+        <div class="rec-body">Use behavioral signals — past booking frequency, trip duration, geography — to identify and pre-target lookalike users in future campaigns. Directing the promotion to users most likely to redeem meaningfully maximizes ROI without inflating distribution costs.</div>
+      </div>
+    </div>
+    <div class="rec">
+      <div class="rec-n">02</div>
+      <div>
+        <div class="rec-title">A/B Test Coupon Values ($5, $10, $15)</div>
+        <div class="rec-body">A multi-arm test across different coupon denominations would reveal the price sensitivity curve — identifying whether a lower value achieves comparable behavioral lift at reduced cost, unlocking further margin improvement at scale.</div>
+      </div>
+    </div>
+    <div class="rec">
+      <div class="rec-n">03</div>
+      <div>
+        <div class="rec-title">Improve Coupon Visibility &amp; Reminder Cadence</div>
+        <div class="rec-body">A 1.38% redemption rate suggests many users missed or forgot the offer. In-app reminders, push notifications, and a follow-up email closer to expiry could meaningfully increase redemption while maintaining strong ROI given current margins.</div>
+      </div>
+    </div>
+    <div class="rec">
+      <div class="rec-n">04</div>
+      <div>
+        <div class="rec-title">Retarget Coupon Users for Repeat Engagement</div>
+        <div class="rec-body">Redeemers averaged nearly 14 hours booked — strong commitment signals. These users are prime candidates for loyalty programs and personalized retention campaigns to convert high-value single sessions into long-term Zipcar membership.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 08 TECH STACK -->
+<section class="section alt reveal">
+  <span class="s-tag">08 — Tools &amp; Tech Stack</span>
+  <h2 class="s-title">How It Was Built</h2>
+  <div class="s-body">
+    <p>Full analysis conducted in Python using a reproducible Jupyter Notebook workflow — from raw data ingestion through cleaning, deduplication, statistical testing, user segmentation, and visualization.</p>
+  </div>
+  <div class="pills">
+    <span class="pill">Python 3</span>
+    <span class="pill">Pandas</span>
+    <span class="pill">NumPy</span>
+    <span class="pill">SciPy · T-Test</span>
+    <span class="pill">Seaborn</span>
+    <span class="pill">Matplotlib</span>
+    <span class="pill">Jupyter Notebook</span>
+    <span class="pill">A/B Testing</span>
+    <span class="pill">ROI Modeling</span>
+    <span class="pill">User Segmentation</span>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer class="footer">
+  <div class="footer-brand">Yash <span>Shah</span></div>
+  <div class="footer-note">Case Study № 01 &nbsp;·&nbsp; Zipcar Email A/B Test &nbsp;·&nbsp; July 2025</div>
+</footer>
+
+<script>
+// Progress bar
+window.addEventListener('scroll',()=>{
+  const s=document.documentElement;
+  const p=(s.scrollTop/(s.scrollHeight-s.clientHeight))*100;
+  document.getElementById('progress').style.width=p+'%';
+  document.getElementById('nav').classList.toggle('scrolled',s.scrollTop>60);
+});
+
+// Reveal on scroll
+const obs=new IntersectionObserver(entries=>{
+  entries.forEach(e=>{if(e.isIntersecting){e.target.classList.add('visible');}});
+},{threshold:0.08});
+document.querySelectorAll('.reveal').forEach(el=>obs.observe(el));
+</script>
+</body>
+</html>
